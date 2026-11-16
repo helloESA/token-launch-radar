@@ -8,8 +8,10 @@ A token launch radar: it reads a sealed DefiLlama snapshot of 758 protocols, fin
 
 ## Run it
 
+The grader mounts the sealed snapshot at `/input`, which is the program's default. Locally, pass any copy of the kit's snapshot with `--input`:
+
 ```sh
-mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input input/snapshot.json
+mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input /path/to/snapshot.json
 ```
 
 ---
