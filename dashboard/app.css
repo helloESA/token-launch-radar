@@ -119,7 +119,8 @@ button, input, select { font: inherit; color: inherit; }
 .model { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: var(--radius); padding: 14px 16px; }
 .model h2 { color: var(--gold); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 .formula { font-family: var(--mono); font-size: 13.5px; margin: 10px 0; color: var(--text); overflow-wrap: anywhere; }
-.model ul { margin: 6px 0 2px; padding-left: 18px; color: var(--muted); font-size: 13px; display: grid; gap: 4px; }
+.model ul { margin: 6px 0 2px; padding-left: 18px; color: var(--muted); font-size: 13px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px 26px; }
+.model li:last-child { grid-column: 1 / -1; }
 .model ul b { color: var(--text); font-weight: 600; }
 
 .controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; padding: 16px 0 12px; }
@@ -224,11 +225,34 @@ tbody tr[data-selected="true"] { background: rgba(232, 193, 90, 0.09); }
 .empty button { background: var(--gold); color: #241a02; border: 0; border-radius: 8px; min-height: 34px; padding: 0 16px; font-weight: 600; cursor: pointer; }
 .foot { margin-top: 22px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
 
+/* Protocol detail as a side panel over the board, with the farm plan as a to-do list. */
+.backdrop { position: fixed; inset: 0; background: rgba(5, 6, 2, 0.55); z-index: 40; }
+.sidepanel { position: fixed; top: 0; right: 0; z-index: 41; width: min(660px, 96vw); height: 100dvh; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); box-shadow: -16px 0 44px rgba(0, 0, 0, 0.4); padding: 16px 20px 28px; }
+.panel-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.closebtn { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 14px; }
+.closebtn:hover { border-color: var(--gold-dim); color: var(--gold); }
+.sidepanel h2 { font-size: 25px; margin-top: 2px; }
+.sidepanel .coin-value { text-align: left; margin: 12px 0 4px; }
+.sidepanel .tiles { grid-template-columns: 1fr 1fr; margin-top: 10px; }
+.sidepanel .charts { grid-template-columns: 1fr; }
+.panel-h { margin: 18px 0 8px; font-size: 15px; }
+.farmtodo { display: grid; gap: 8px; }
+.todo { display: flex; gap: 10px; align-items: flex-start; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+.todo:hover { border-color: var(--gold-dim); }
+.todo input { appearance: none; -webkit-appearance: none; width: 17px; height: 17px; flex: none; margin: 2px 0 0; border: 1.5px solid var(--gold-dim); border-radius: 4px; background: transparent; cursor: pointer; }
+.todo input:checked { background: var(--green); border-color: var(--green); }
+.todomain { flex: 1; display: grid; gap: 6px; }
+.todo input:checked ~ .todomain .action { text-decoration: line-through; color: var(--muted); }
+.todometa { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: 11.5px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--muted); }
+.chip b { color: var(--gold); font-weight: 600; }
+
 @media (max-width: 900px) {
   .shell { padding: 14px; }
   .detail-grid { grid-template-columns: 1fr; }
   .hero { grid-template-columns: 1fr; }
   .tiles { grid-template-columns: 1fr 1fr; }
+  .model ul { grid-template-columns: 1fr; }
   .charts { grid-template-columns: 1fr; }
   .movers { grid-template-columns: 1fr; }
   .coin-value { text-align: left; }

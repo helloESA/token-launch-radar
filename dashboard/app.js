@@ -104,7 +104,6 @@
     state.selected = slug;
     writeHash();
     render();
-    window.scrollTo(0, 0);
   }
   function closeDetail() {
     state.selected = null;
@@ -178,7 +177,7 @@
     return el('section', { class: 'hero' },
       el('div', null,
         el('h1', { text: 'Pre-token protocols by implied launch value' }),
-        el('p', { class: 'sub', text: 'Every protocol in the snapshot that records no token and holds at least $10M of TVL, ranked by what its launch would be worth if its record stayed as it is — with the steps to farm each one. Select any row to open its full page: the model\u2019s working and its farm plan. The 40-protocol watchlist (TVL at or above $50M) is the floor of this board, never its ceiling.' }),
+        el('p', { class: 'sub', text: 'Every protocol in the snapshot that records no token and holds at least $10M of TVL, ranked by what its launch would be worth if its record stayed as it is — with the steps to farm each one. Select any row to open its side panel: the model\u2019s working and its farm plan as a to-do list. The 40-protocol watchlist (TVL at or above $50M) is the floor of this board, never its ceiling.' }),
         el('div', { class: 'quickrow' },
           el('button', { type: 'button', class: 'qchip', onclick: function () {
             state.wl = true; state.page = 1; writeHash(); render();
@@ -338,7 +337,7 @@
     });
     var table = el('div', { class: 'panel' }, el('div', { class: 'table-wrap' },
       el('table', null,
-        el('caption', { text: 'Pre-token protocols ranked by implied launch value. Select a row to open the protocol\u2019s page.' }),
+        el('caption', { text: 'Pre-token protocols ranked by implied launch value. Select a row to open the protocol\u2019s side panel.' }),
         el('thead', null, el('tr', null,
           el('th', { text: '' }), el('th', { text: '#' }), el('th', { text: 'Protocol' }),
           el('th', { class: 'r', text: 'Implied value' }), el('th', { class: 'r', text: 'TVL' }),
@@ -476,9 +475,31 @@
     box.appendChild(holder);
     return box;
   }
-  // The protocol's own page: what a row click opens. Big value up top like a coin page,
-  // the model's working as stat tiles and an equation, then the farm plan.
-  function detailPage(row) {
+  // A farm step string carries its action, then "Cost: ..." and "Time: ..."; split
+  // them so the panel can show the plan as a tidy to-do list with cost/time chips.
+  function parseStep(s) {
+    var m = /^(.*?)\s*Cost:\s*(.*?)\.\s*Time:\s*(.*?)\.?\s*$/.exec(s);
+    if (!m) return { action: s, cost: null, time: null };
+    return { action: m[1], cost: m[2], time: m[3] };
+  }
+  // The farm plan as a to-do list: one card per step, a tick box, the action, and
+  // its cost and time as chips — the same steps board.json carries, laid out to do.
+  function farmTodo(row) {
+    return el('div', { class: 'farmtodo' }, row.farm_steps.map(function (s) {
+      var p = parseStep(s);
+      return el('label', { class: 'todo' },
+        el('input', { type: 'checkbox' }),
+        el('span', { class: 'todomain' },
+          el('span', { class: 'action', text: p.action }),
+          (p.cost || p.time) ? el('span', { class: 'todometa' },
+            p.cost ? el('span', { class: 'chip' }, el('b', { text: 'Cost ' }), p.cost) : null,
+            p.time ? el('span', { class: 'chip' }, el('b', { text: 'Time ' }), p.time) : null) : null));
+    }));
+  }
+  // The protocol's detail as a side panel over the board: what a row click opens.
+  // The board stays on screen behind it; the panel leads with the value, then the
+  // farm plan as a to-do list, then the model's working and the charts.
+  function detailPanel(row) {
     var check = impliedOf(row);
     function tile(label, value, note) {
       return el('div', { class: 'tile' },
@@ -491,12 +512,12 @@
       el('div', null, el('span', { text: 'Growth adjustment (7d ' + fmtPct(row.change_7d) + ')' }), el('b', { class: 'num', text: fmtMult(row.growth_multiplier) })),
       el('div', null, el('span', { text: 'Maturity adjustment (age ' + fmtAge(row.age_days) + ')' }), el('b', { class: 'num', text: fmtMult(row.maturity_multiplier) })),
       el('div', { class: 'total' }, el('span', { text: 'Implied launch value' }), el('b', { class: 'num', text: fmtUsd(row.implied_value_usd) })));
-    return el('section', { class: 'coin', id: 'detail' },
-      el('button', { class: 'back', type: 'button', text: '\u2190 Back to all protocols', onclick: closeDetail }),
-      el('div', { class: 'coin-head' },
-        el('div', null,
-          el('span', { class: 'rank', text: 'RANK ' + row.rank + ' OF ' + DATA.board_size + (row.watchlist ? '  ·  \u2605 WATCHLIST' : '') + '  ·  SUGGESTION: ' + suggestionOf(row).label.toUpperCase() }),
-          el('h1', { text: row.name }),
+    return el('aside', { class: 'sidepanel', id: 'detail', 'aria-label': 'Protocol detail' },
+      el('div', { class: 'panel-top' },
+        el('span', { class: 'rank', text: 'RANK ' + row.rank + ' OF ' + DATA.board_size + (row.watchlist ? '  ·  \u2605 WATCHLIST' : '') + '  ·  SUGGESTION: ' + suggestionOf(row).label.toUpperCase() }),
+        el('button', { class: 'closebtn', type: 'button', text: '\u2715', 'aria-label': 'Close detail', onclick: closeDetail })),
+      el('h2', { text: row.name }),
+      el('div', null,
           // Category and chains as topic pills, the way a market site tags its pages —
           // and they work: selecting one goes back to the board filtered by it.
           el('div', { class: 'pills' },
@@ -512,26 +533,25 @@
         el('div', { class: 'coin-value' },
           el('span', { text: 'Implied launch value' }),
           el('b', { class: 'num', text: fmtUsd(row.implied_value_usd) }),
-          el('span', { class: 'num ' + (row.change_7d === null ? '' : row.change_7d >= 0 ? 'pos' : 'neg'), text: 'TVL 7d ' + fmtPct(row.change_7d) }))),
+          el('span', { class: 'num ' + (row.change_7d === null ? '' : row.change_7d >= 0 ? 'pos' : 'neg'), text: 'TVL 7d ' + fmtPct(row.change_7d) })),
       el('div', { class: 'tiles' },
         tile('TVL (snapshot)', fmtUsd(row.tvl_usd), 'across ' + (row.chains ? row.chains.length : 0) + ' chains'),
         tile('Category multiple', fmtMult(row.multiple), 'median ' + fmtMult(row.category_median) + ' from ' + row.peer_count + ' traded peers, shrunk'),
         tile('Growth adjustment', fmtMult(row.growth_multiplier), '7d TVL change ' + fmtPct(row.change_7d)),
         tile('Maturity adjustment', fmtMult(row.maturity_multiplier), 'age ' + fmtAge(row.age_days))),
-      el('div', { class: 'charts' }, buildUpPanel(row), categoryPanel(row)),
-      el('div', { class: 'detail-grid' },
-        el('div', null,
-          el('h3', { text: 'How the value is built' }), eq,
-          el('p', { class: 'sub', text: 'The page recomputes this row as ' + fmtUsd(check) + (check === row.implied_value_usd ? ' — the same figure board.json carries.' : ' — which differs from the board figure; trust board.json.') + ' An implied value is this radar\u2019s claim, not a price prediction.' })),
-        el('div', null,
-          el('h3', { text: 'Farm plan' }),
-          el('ol', { class: 'steps' }, row.farm_steps.map(function (s) { return el('li', { text: s }); })))));
+      el('h3', { class: 'panel-h', text: 'Farm plan — your to-do list' }),
+      farmTodo(row),
+      el('p', { class: 'sub', text: 'Tick a step off as you do it. These are the same steps board.json carries for this row — action, cost and time, nothing added by the page.' }),
+      el('h3', { class: 'panel-h', text: 'How the value is built' }),
+      eq,
+      el('p', { class: 'sub', text: 'The panel recomputes this row as ' + fmtUsd(check) + (check === row.implied_value_usd ? ' — the same figure board.json carries.' : ' — which differs from the board figure; trust board.json.') + ' An implied value is this radar\u2019s claim, not a price prediction.' }),
+      el('div', { class: 'charts' }, buildUpPanel(row), categoryPanel(row)));
   }
   // The two top-level tabs, ranking-site style: the pre-token board, and the
   // already-launched peers on their own page instead of dumped under the board.
   function tabs() {
     function tab(view, label) {
-      return el('button', { type: 'button', class: 'tab' + (state.view === view && !state.selected ? ' on' : ''),
+      return el('button', { type: 'button', class: 'tab' + (state.view === view ? ' on' : ''),
         onclick: function () { state.view = view; state.selected = null; writeHash(); render(); window.scrollTo(0, 0); } }, label);
     }
     return el('nav', { class: 'tabs', 'aria-label': 'Views' },
@@ -654,11 +674,9 @@
     if (state.selected) DATA.rows.forEach(function (r) { if (r.slug === state.selected) selectedRow = r; });
     var peerRow = null;
     if (state.peer) DATA.live.forEach(function (r) { if (r.slug === state.peer) peerRow = r; });
-    if (selectedRow) {
-      shell.appendChild(detailPage(selectedRow));
-    } else if (peerRow) {
+    if (peerRow && !selectedRow) {
       shell.appendChild(peerPage(peerRow));
-    } else if (state.view === 'peers') {
+    } else if (state.view === 'peers' && !selectedRow) {
       shell.appendChild(tabs());
       shell.appendChild(peersView());
     } else {
@@ -669,10 +687,20 @@
       shell.appendChild(controls());
       shell.appendChild(boardTable());
     }
+    if (selectedRow) {
+      shell.appendChild(el('div', { class: 'backdrop', onclick: closeDetail }));
+      shell.appendChild(detailPanel(selectedRow));
+    }
     shell.appendChild(foot());
     app.appendChild(shell);
     app.setAttribute('aria-busy', 'false');
   }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (state.selected) closeDetail();
+    else if (state.peer) closePeer();
+  });
 
   readHash();
   render();
