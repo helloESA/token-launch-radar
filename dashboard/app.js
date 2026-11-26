@@ -375,6 +375,34 @@
   function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
+  // One labelled figure tile; the detail panel and the peer page lay out four each.
+  function tile(label, value, note) {
+    return el('div', { class: 'tile' },
+      el('span', { text: label }), el('b', { class: 'num', text: value }),
+      note ? el('span', { class: 'sub', text: note }) : null);
+  }
+  // A horizontal bar chart of named values with one row in gold, drawn as SVG text:
+  // the geometry (width, track, value column, name room) is the caller's, the
+  // drawing is shared by the board row's category chart and the peer page's.
+  function barPanel(title, aria, items, o) {
+    var max = 0;
+    items.forEach(function (r) { if (r.v > max) max = r.v; });
+    var parts = [];
+    items.forEach(function (r, i) {
+      var bw = Math.max(3, Math.round(o.tw * r.v / (max || 1)));
+      var y = i * 25;
+      var name = r.name.length > o.nl ? r.name.slice(0, o.nl - 1) + '\u2026' : r.name;
+      parts.push('<text x="0" y="' + (y + 12) + '" font-size="11" class="' + (r.mine ? 'tx-gold' : 'tx-name') + '"' + (r.mine ? ' font-weight="700"' : '') + '>' + esc(name) + '</text>');
+      parts.push('<rect x="' + o.tx + '" y="' + (y + 3) + '" width="' + o.tw + '" height="10" rx="3" class="trk"/>');
+      parts.push('<rect x="' + o.tx + '" y="' + (y + 3) + '" width="' + bw + '" height="10" rx="3" class="' + (r.mine ? 'bar-mine' : 'bar-off') + '"/>');
+      parts.push('<text x="' + o.vx + '" y="' + (y + 12) + '" font-size="11" font-family="ui-monospace, Menlo, monospace" class="' + (r.mine ? 'tx-gold' : 'tx-mut') + '" text-anchor="end">' + esc(fmtUsd(r.v)) + '</text>');
+    });
+    var box = el('div', { class: 'chart' }, el('h3', { text: title }));
+    var holder = el('div');
+    holder.innerHTML = '<svg viewBox="0 0 ' + o.W + ' ' + (items.length * 25 + 2) + '" role="img" aria-label="' + aria + '">' + parts.join('') + '</svg>';
+    box.appendChild(holder);
+    return box;
+  }
   // Chart 1: the value build-up from TVL through the three factors (log scale).
   function buildUpPanel(row) {
     var stages = [
@@ -409,26 +437,10 @@
     var title = 'Where it sits in ' + cat;
     if (list.length < 3) { list = DATA.rows.slice().sort(function (a, b) { return b.implied_value_usd - a.implied_value_usd; }); title = 'Where it sits on the board'; }
     var top = list.slice(0, 6);
-    var present = top.some(function (r) { return r.slug === row.slug; });
-    if (!present) top.push(row);
-    var max = 0;
-    top.forEach(function (r) { if (r.implied_value_usd > max) max = r.implied_value_usd; });
-    var parts = [];
-    top.forEach(function (r, i) {
-      var mine = r.slug === row.slug;
-      var bw = Math.max(3, Math.round(262 * r.implied_value_usd / (max || 1)));
-      var y = i * 25;
-      var name = r.name.length > 24 ? r.name.slice(0, 23) + '\u2026' : r.name;
-      parts.push('<text x="0" y="' + (y + 12) + '" font-size="11" class="' + (mine ? 'tx-gold' : 'tx-name') + '"' + (mine ? ' font-weight="700"' : '') + '>' + esc(name) + '</text>');
-      parts.push('<rect x="178" y="' + (y + 3) + '" width="262" height="10" rx="3" class="trk"/>');
-      parts.push('<rect x="178" y="' + (y + 3) + '" width="' + bw + '" height="10" rx="3" class="' + (mine ? 'bar-mine' : 'bar-off') + '"/>');
-      parts.push('<text x="515" y="' + (y + 12) + '" font-size="11" font-family="ui-monospace, Menlo, monospace" class="' + (mine ? 'tx-gold' : 'tx-mut') + '" text-anchor="end">' + esc(fmtUsd(r.implied_value_usd)) + '</text>');
-    });
-    var box = el('div', { class: 'chart' }, el('h3', { text: title }));
-    var holder = el('div');
-    holder.innerHTML = '<svg viewBox="0 0 520 ' + (top.length * 25 + 2) + '" role="img" aria-label="Bar chart of the category leaders">' + parts.join('') + '</svg>';
-    box.appendChild(holder);
-    return box;
+    if (!top.some(function (r) { return r.slug === row.slug; })) top.push(row);
+    return barPanel(title, 'Bar chart of the category leaders',
+      top.map(function (r) { return { name: r.name, v: r.implied_value_usd, mine: r.slug === row.slug }; }),
+      { W: 520, tx: 178, tw: 262, vx: 515, nl: 24 });
   }
   // Split a farm step's action from its "Cost:"/"Time:" tail, for the to-do list.
   function parseStep(s) {
@@ -452,11 +464,6 @@
   // Protocol detail as a side panel over the board: value, to-do farm plan, working, charts.
   function detailPanel(row) {
     var check = impliedOf(row);
-    function tile(label, value, note) {
-      return el('div', { class: 'tile' },
-        el('span', { text: label }), el('b', { class: 'num', text: value }),
-        note ? el('span', { class: 'sub', text: note }) : null);
-    }
     var eq = el('div', { class: 'equation' },
       el('div', null, el('span', { text: 'TVL (snapshot)' }), el('b', { class: 'num', text: fmtUsd(row.tvl_usd) })),
       el('div', null, el('span', { text: 'Category multiple (' + (row.category || 'no category') + ': median ' + fmtMult(row.category_median) + ', ' + row.peer_count + ' peers, shrunk)' }), el('b', { class: 'num', text: fmtMult(row.multiple) })),
@@ -541,32 +548,12 @@
     if (list.length < 3) { list = DATA.live.slice().sort(function (a, b) { return b.mcap_usd - a.mcap_usd; }); title = 'Largest traded peers'; }
     var top = list.slice(0, 6);
     if (!top.some(function (r) { return r.slug === peer.slug; })) top.push(peer);
-    var max = 0;
-    top.forEach(function (r) { if (r.mcap_usd > max) max = r.mcap_usd; });
-    var parts = [];
-    top.forEach(function (r, i) {
-      var mine = r.slug === peer.slug;
-      var bw = Math.max(3, Math.round(620 * r.mcap_usd / (max || 1)));
-      var y = i * 25;
-      var name = r.name.length > 34 ? r.name.slice(0, 33) + '\u2026' : r.name;
-      parts.push('<text x="0" y="' + (y + 12) + '" font-size="11" class="' + (mine ? 'tx-gold' : 'tx-name') + '"' + (mine ? ' font-weight="700"' : '') + '>' + esc(name) + '</text>');
-      parts.push('<rect x="300" y="' + (y + 3) + '" width="620" height="10" rx="3" class="trk"/>');
-      parts.push('<rect x="300" y="' + (y + 3) + '" width="' + bw + '" height="10" rx="3" class="' + (mine ? 'bar-mine' : 'bar-off') + '"/>');
-      parts.push('<text x="1035" y="' + (y + 12) + '" font-size="11" font-family="ui-monospace, Menlo, monospace" class="' + (mine ? 'tx-gold' : 'tx-mut') + '" text-anchor="end">' + esc(fmtUsd(r.mcap_usd)) + '</text>');
-    });
-    var box = el('div', { class: 'chart' }, el('h3', { text: title }));
-    var holder = el('div');
-    holder.innerHTML = '<svg viewBox="0 0 1040 ' + (top.length * 25 + 2) + '" role="img" aria-label="Bar chart of the largest traded peers in the category">' + parts.join('') + '</svg>';
-    box.appendChild(holder);
-    return box;
+    return barPanel(title, 'Bar chart of the largest traded peers in the category',
+      top.map(function (r) { return { name: r.name, v: r.mcap_usd, mine: r.slug === peer.slug }; }),
+      { W: 1040, tx: 300, tw: 620, vx: 1035, nl: 34 });
   }
   // A traded peer's page: market figures, and how its ratio feeds the median.
   function peerPage(peer) {
-    function tile(label, value, note) {
-      return el('div', { class: 'tile' },
-        el('span', { text: label }), el('b', { class: 'num', text: value }),
-        note ? el('span', { class: 'sub', text: note }) : null);
-    }
     var eq = el('div', { class: 'equation' },
       el('div', null, el('span', { text: 'Market cap (snapshot)' }), el('b', { class: 'num', text: fmtUsd(peer.mcap_usd) })),
       el('div', null, el('span', { text: 'TVL (snapshot)' }), el('b', { class: 'num', text: fmtUsd(peer.tvl_usd) })),
