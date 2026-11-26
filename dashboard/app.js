@@ -207,12 +207,12 @@
         el('span', { class: 'hint', text: 'the method, in six lines \u25BE' })),
       el('div', { class: 'formula', text: 'implied value = TVL x category multiple x growth adjustment x maturity adjustment' }),
       el('ul', null,
-        el('li', null, el('b', { text: 'Category multiple — ' }), 'the median market-cap/TVL of same-category protocols whose token already trades, shrunk toward the global median (' + fmtMult(DATA.global_multiple) + ' across ' + DATA.peer_count + ' traded peers): (n x category median + 4 x global median) / (n + 4). No traded peer: the global median applies.'),
+        el('li', null, el('b', { text: 'Category multiple — ' }), 'the median market-cap/TVL of same-category protocols whose token already trades, shrunk toward the global median (' + fmtMult(DATA.global_multiple) + ' across ' + DATA.peer_count + ' traded peers): (n x category median + 4 x global median) / (n + 4). Single ratios are winsorized at the 95th percentile (' + fmtMult(DATA.winsor_cap) + ') first, so one speculative token cannot set a category\u2019s price. No traded peer: the global median applies.'),
         el('li', null, el('b', { text: 'Growth adjustment — ' }), 'half the 7-day TVL change, clamped to -50%..+100%: +20% growth multiplies value by 1.10, -20% by 0.90. Unreported counts as flat.'),
         el('li', null, el('b', { text: 'Maturity adjustment — ' }), '0.85 for a brand-new listing, rising with days run and saturating at 1.15: 0.85 + 0.3 x (1 - exp(-age/540)). No listing date: neutral.'),
         el('li', null, el('b', { text: 'Separation — ' }), 'protocols whose token already trades are never ranked here; the largest sit in the peer yardstick with the market\u2019s own numbers.'),
         el('li', null, el('b', { text: 'Suggestion — ' }), 'the board\u2019s one-word verdict, from published fields only: Farm first = watchlist and TVL not shrinking; Farm = watchlist, or 7-day growth of 15%+ at a year old or more; Watch = TVL growing, or a two-year survivor; Skip = the rest.'),
-        el('li', null, el('b', { text: 'Checked, not just stated — ' }), 'the formula was run back over its own ' + DATA.validation.peers + ' traded peers, each predicted from its category\u2019s other peers (leave-one-out). Median miss \u00D7' + DATA.validation.median_miss + '; ' + DATA.validation.within_3_pct + '% land within \u00D73 of the market cap actually set \u2014 read every implied value here as an order of magnitude, not a quote.')));
+        el('li', null, el('b', { text: 'Fitted, then tested — ' }), 'each term was kept or cut on held-out evidence. Run back over its own ' + DATA.validation.peers + ' traded peers (leave-one-out): dropping the growth term worsens the median miss, maturity is neutral, shrinkage guards the board\u2019s thin categories. Median miss \u00D7' + DATA.validation.median_miss + '; ' + DATA.validation.within_3_pct + '% land within \u00D73 of the actual cap. The range on each row is its category\u2019s middle 80% \u2014 the actual cap fell inside it ' + DATA.validation.range_coverage_pct + '% of the time.')));
   }
   // The board's sharpest 7-day TVL gainers and losers, over the table.
   function moversPanel() {
@@ -485,12 +485,14 @@
           el('span', { text: 'Implied launch value' }),
           el('b', { class: 'num', text: fmtUsd(row.implied_value_usd) }),
           el('span', { class: 'num ' + (row.change_7d === null ? '' : row.change_7d >= 0 ? 'pos' : 'neg'), text: 'TVL 7d ' + fmtPct(row.change_7d) })),
+      el('p', { class: 'sub', text: 'Range, not just a point: the middle 80% of its peers\u2019 ratios price this at ' + fmtUsd(row.implied_lo_usd) + ' \u2013 ' + fmtUsd(row.implied_hi_usd) + '.' }),
       el('div', { class: 'tiles' },
         tile('TVL (snapshot)', fmtUsd(row.tvl_usd), 'across ' + (row.chains ? row.chains.length : 0) + ' chains'),
         tile('Category multiple', fmtMult(row.multiple), 'median ' + fmtMult(row.category_median) + ' from ' + row.peer_count + ' traded peers, shrunk'),
         tile('Growth adjustment', fmtMult(row.growth_multiplier), '7d TVL change ' + fmtPct(row.change_7d)),
         tile('Maturity adjustment', fmtMult(row.maturity_multiplier), 'age ' + fmtAge(row.age_days))),
       el('h3', { class: 'panel-h', text: 'Farm plan — your to-do list' }),
+      el('p', { class: 'sub', text: 'The plan\u2019s own totals: about ' + fmtUsd(row.farm_cost_usd) + ' of gas and budget over about ' + row.farm_hours + ' hours of work \u2014 $' + row.farm_per_hour.toFixed(2) + ' per hour of effort. Working capital is yours at work, not a cost, and is not counted.' }),
       farmTodo(row),
       el('p', { class: 'sub', text: 'Tick a step off as you do it. These are the same steps board.json carries for this row — action, cost and time, nothing added by the page.' }),
       el('h3', { class: 'panel-h', text: 'How the value is built' }),

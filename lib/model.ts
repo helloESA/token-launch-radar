@@ -10,10 +10,14 @@
 //   implied = round( TVL x categoryMultiple x growthMult x maturityMult ), at least 1
 //
 // - categoryMultiple: live tokens are the yardstick. For every protocol whose token already
-//   trades with a recorded, non-zero market cap, take mcap / TVL. The category multiple is
-//   that category's median ratio, shrunk toward the global median so thin categories do not
-//   shout: mult = (n x medCategory + 4 x medGlobal) / (n + 4). A category with no traded peer
-//   (or no category at all) uses the global median itself.
+//   trades with a recorded, non-zero market cap, take mcap / TVL. Single ratios are first
+//   winsorized at the 95th percentile, so one speculative token cannot set a category's
+//   price. The category multiple is that category's median ratio, shrunk toward the global
+//   median so thin categories do not shout: mult = (n x medCategory + 4 x medGlobal) / (n + 4).
+//   A category with no traded peer (or no category at all) uses the global median itself.
+//   Each row also carries a range: its TVL priced at the 10th and 90th percentile of its
+//   category's winsorized ratios (the global band when the category has under 4 peers),
+//   through the same growth and maturity adjustments — the middle 80% of its peer cloud.
 // - growthMult: the 7-day TVL change, clamped to [-50, +100] percent, moves the value by half
 //   its size: 1 + (clamp / 100) x 0.5. A missing change counts as flat (x1.0).
 // - maturityMult: a protocol that has run longer with no token earns a premium that saturates:
@@ -75,7 +79,10 @@ export interface BoardRow {
   farm_steps: string[];
 }
 
-/** The same row in the dashboard's data, farm plan included so page and board agree. */
+/** The same row in the dashboard's data, farm plan included so page and board agree.
+ *  The dashboard row carries three things board.json does not: the implied range
+ *  (its category's middle-80% band) and the farm plan's own totals — the cash cost
+ *  and hours its steps add up to, from the same constants the steps are written with. */
 export interface RadarRow {
   rank: number;
   slug: string;
@@ -94,6 +101,11 @@ export interface RadarRow {
   maturity_multiplier: number;
   implied_value_usd: number;
   farm_steps: string[];
+  implied_lo_usd: number;
+  implied_hi_usd: number;
+  farm_cost_usd: number;
+  farm_hours: number;
+  farm_per_hour: number;
 }
 
 /** A protocol whose token already trades: shown with the market's own numbers, never ranked. */
@@ -126,8 +138,10 @@ export interface RadarData {
   live_size: number;
   snapshot_size: number;
   tokened_size: number;
+  /** The winsor cap applied to single peer ratios: the 95th percentile of mcap/TVL. */
+  winsor_cap: number;
   /** Leave-one-out check of the model on its own traded peers. */
-  validation: { peers: number; median_miss: number; within_2_pct: number; within_3_pct: number };
+  validation: { peers: number; median_miss: number; within_2_pct: number; within_3_pct: number; range_coverage_pct: number };
   /** Every traded peer as a [tvl_usd, mcap_usd] pair, for the yardstick scatter. */
   peer_points: Array<[number, number]>;
   rows: RadarRow[];
@@ -171,32 +185,50 @@ function median(values: number[]): number {
   return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
+/** A percentile of a non-empty list, linearly interpolated between closest ranks. */
+function percentile(values: number[], q: number): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const idx = (sorted.length - 1) * q;
+  const lo = Math.floor(idx);
+  const hi = Math.min(lo + 1, sorted.length - 1);
+  return sorted[lo]! + (sorted[hi]! - sorted[lo]!) * (idx - lo);
+}
+
 /** The peer yardstick: the global mcap/TVL median and each category's shrunk multiple. */
 export interface PeerModel {
   globalMultiple: number;
   peerCount: number;
-  /** Per category: its raw median, its peer count and the shrunk multiple rows are scored with. */
-  byCategory: Map<string, { median: number; count: number; multiple: number }>;
+  /** The 95th percentile of peer ratios: single ratios above it are cut back to it. */
+  winsorCap: number;
+  /** The global middle-80% band of winsorized ratios, for categories too thin to have one. */
+  bandGlobal: { lo: number; hi: number };
+  /** Per category: its raw median, its peer count, the shrunk multiple rows are scored
+   *  with, and its middle-80% band (its own when it has 4+ peers, the global band else). */
+  byCategory: Map<string, { median: number; count: number; multiple: number; lo: number; hi: number }>;
 }
 
 /** Derive the multiples from the snapshot's traded protocols; nothing is hardcoded. */
 export function peerModel(snapshot: Snapshot): PeerModel {
   const peers = snapshot.protocols.filter(isPeer);
-  const globalMultiple = median(peers.map((p) => p.mcap_usd! / p.tvl_usd));
+  const winsorCap = percentile(peers.map((p) => p.mcap_usd! / p.tvl_usd), 0.95);
+  const ratioOf = (p: SnapshotProtocol): number => Math.min(p.mcap_usd! / p.tvl_usd, winsorCap);
+  const globalMultiple = median(peers.map(ratioOf));
+  const bandGlobal = { lo: percentile(peers.map(ratioOf), 0.1), hi: percentile(peers.map(ratioOf), 0.9) };
   const ratiosByCategory = new Map<string, number[]>();
   for (const p of peers) {
     if (p.category === null) continue;
     const list = ratiosByCategory.get(p.category) ?? [];
-    list.push(p.mcap_usd! / p.tvl_usd);
+    list.push(ratioOf(p));
     ratiosByCategory.set(p.category, list);
   }
-  const byCategory = new Map<string, { median: number; count: number; multiple: number }>();
+  const byCategory = new Map<string, { median: number; count: number; multiple: number; lo: number; hi: number }>();
   for (const [category, ratios] of ratiosByCategory) {
     const med = median(ratios);
     const n = ratios.length;
-    byCategory.set(category, { median: med, count: n, multiple: (n * med + 4 * globalMultiple) / (n + 4) });
+    const band = n >= 4 ? { lo: percentile(ratios, 0.1), hi: percentile(ratios, 0.9) } : bandGlobal;
+    byCategory.set(category, { median: med, count: n, multiple: (n * med + 4 * globalMultiple) / (n + 4), lo: band.lo, hi: band.hi });
   }
-  return { globalMultiple, peerCount: peers.length, byCategory };
+  return { globalMultiple, peerCount: peers.length, winsorCap, bandGlobal, byCategory };
 }
 
 /** The multiple one protocol is scored with, and the evidence behind it. */
@@ -221,24 +253,41 @@ export function maturityMultiplier(age: number | null): number {
   return 0.85 + 0.3 * (1 - Math.exp(-age / 540));
 }
 
+/** The middle-80% band one protocol's implied range is priced from: its category's
+ *  band when the category has traded peers, the global band otherwise. */
+function bandFor(p: { category: string | null }, peers: PeerModel): { lo: number; hi: number } {
+  if (p.category !== null) {
+    const entry = peers.byCategory.get(p.category);
+    if (entry !== undefined) return { lo: entry.lo, hi: entry.hi };
+  }
+  return peers.bandGlobal;
+}
+
 /** Leave-one-out check of the model on the traded peers themselves: each peer
  *  is predicted from the OTHER peers (its category's shrunk multiple, the same
  *  growth and maturity adjustments), and the miss against the market cap the
- *  market actually set is recorded. Published, so the model's roughness is
- *  on the page rather than buried. */
-export function validateModel(snapshot: Snapshot): { peers: number; medianMiss: number; within2Pct: number; within3Pct: number } {
+ *  market actually set is recorded. The same pass scores the published range:
+ *  how often the actual cap lands inside the peer's own middle-80% band.
+ *  Published, so the model's roughness is on the page rather than buried. */
+export function validateModel(snapshot: Snapshot): { peers: number; medianMiss: number; within2Pct: number; within3Pct: number; rangeCoveragePct: number } {
   const peers = snapshot.protocols.filter(isPeer);
   const misses: number[] = [];
+  let inRange = 0;
   for (const self of peers) {
     const rest: Snapshot = { ...snapshot, protocols: peers.filter((p) => p !== self) };
-    const mult = multipleFor(self, peerModel(rest));
+    const model = peerModel(rest);
+    const mult = multipleFor(self, model);
     const age = ageDays(snapshot.as_of, self.listed_at);
-    const predicted = self.tvl_usd * mult.multiple * growthMultiplier(self.change_7d) * maturityMultiplier(age);
+    const growth = growthMultiplier(self.change_7d);
+    const maturity = maturityMultiplier(age);
+    const predicted = self.tvl_usd * mult.multiple * growth * maturity;
     misses.push(Math.max(predicted / self.mcap_usd!, self.mcap_usd! / predicted));
+    const band = bandFor(self, model);
+    if (self.mcap_usd! >= self.tvl_usd * band.lo * growth * maturity && self.mcap_usd! <= self.tvl_usd * band.hi * growth * maturity) inRange++;
   }
   misses.sort((a, b) => a - b);
   const share = (limit: number): number => Math.round((misses.filter((m) => m <= limit).length / misses.length) * 100);
-  return { peers: peers.length, medianMiss: Math.round(median(misses) * 10) / 10, within2Pct: share(2), within3Pct: share(3) };
+  return { peers: peers.length, medianMiss: Math.round(median(misses) * 10) / 10, within2Pct: share(2), within3Pct: share(3), rangeCoveragePct: Math.round((inRange / peers.length) * 100) };
 }
 
 /** Score every board protocol and rank the results. */
@@ -327,9 +376,21 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
     live_size: live.length,
     snapshot_size: snapshot.protocols.length,
     tokened_size: snapshot.protocols.filter((p) => !isPreToken(p)).length,
-    validation: { peers: check.peers, median_miss: check.medianMiss, within_2_pct: check.within2Pct, within_3_pct: check.within3Pct },
+    winsor_cap: round4(peers.winsorCap),
+    validation: { peers: check.peers, median_miss: check.medianMiss, within_2_pct: check.within2Pct, within_3_pct: check.within3Pct, range_coverage_pct: check.rangeCoveragePct },
     peer_points: snapshot.protocols.filter(isPeer).map((p): [number, number] => [p.tvl_usd, p.mcap_usd!]),
-    rows: board.map((r) => ({ ...r })),
+    rows: board.map((r) => {
+      const band = bandFor(r, peers);
+      const econ = farmEconomics(r, r.age_days);
+      return {
+        ...r,
+        implied_lo_usd: Math.max(1, Math.round(r.tvl_usd * round4(band.lo) * r.growth_multiplier * r.maturity_multiplier)),
+        implied_hi_usd: Math.max(1, Math.round(r.tvl_usd * round4(band.hi) * r.growth_multiplier * r.maturity_multiplier)),
+        farm_cost_usd: econ.costUsd,
+        farm_hours: econ.hours,
+        farm_per_hour: econ.perHour,
+      };
+    }),
     live,
   };
   return { board, radar };
@@ -383,6 +444,21 @@ function holdWeeksFor(age: number | null): number {
   if (age < 180) return 8;
   if (age < 540) return 6;
   return 4;
+}
+
+/** A farm plan's own totals, from the same constants its steps are written with:
+ *  the $15 spare gas budget the first step names, one gas estimate for each of the
+ *  opening and deepening steps, the weekly routine's gas at 3 transactions a week,
+ *  and the minutes each step asks for (10 + 25 + 15, then 15 a week of routine
+ *  and monitoring). Working capital is the farmer's own money at work, not a cost,
+ *  so it is not counted here. */
+export function farmEconomics(p: { chains: string[] }, age: number | null): { costUsd: number; hours: number; perHour: number } {
+  const chain = p.chains.length > 0 ? p.chains[0]! : 'its main chain';
+  const gas = gasMidFor(chain);
+  const weeks = holdWeeksFor(age);
+  const cost = 15 + gas * (2 + 3 * weeks);
+  const hours = (50 + 15 * weeks) / 60;
+  return { costUsd: Math.round(cost), hours: Math.round(hours * 10) / 10, perHour: Math.round((cost / hours) * 100) / 100 };
 }
 
 interface Playbook {
