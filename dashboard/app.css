@@ -123,7 +123,7 @@ tbody tr.wlrow{ box-shadow:inset 3px 0 0 var(--gold-dim); }
 .model h2, .farmfirst h3{ font-size:13px; }
 .model summary{ cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center; gap:10px; }
 .model summary::-webkit-details-marker{ display:none; }
-.model summary .hint{ color:var(--muted); font-size:12px; font-family:var(--mono); white-space:nowrap; }
+.model summary .hint{ color:var(--muted); font-size:12px; font-family:var(--mono); text-align:right; }
 .model summary:hover .hint{ color:var(--text); }
 .modelmore[open] summary{ margin-bottom:4px; }
 .formula{ font-family:var(--mono); font-size:13.5px; margin:10px 0; color:var(--text); overflow-wrap:anywhere; }
