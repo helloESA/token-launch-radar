@@ -243,9 +243,8 @@ tbody tr[data-selected="true"]{ background:rgba(195,155,255,0.09); }
 @media (max-width:900px){
 .shell{ padding:14px; }
 .evgrid{ grid-template-columns:1fr 1fr; }
-.acctseg{ padding:8px; }
-.acctseg span{ display:none; }
-.acctseg.ranked span{ display:inline; }
+.acctbar{ flex-direction:column; }
+.acctseg{ padding:8px 12px; width:100% !important; }
 .detail-grid{ grid-template-columns:1fr; }
 .tiles{ grid-template-columns:1fr 1fr; }
 .model ul{ grid-template-columns:1fr; }

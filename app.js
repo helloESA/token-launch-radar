@@ -188,9 +188,9 @@
         el('h2', { text: 'Protocol accounting \u2014 every protocol accounted for' }),
         el('span', { class: 'sub', text: DATA.snapshot_size + ' protocols = ' + DATA.board_size + ' ranked + ' + DATA.set_aside_size + ' set aside + ' + DATA.tokened_size + ' already tokened' })),
       el('div', { class: 'acctbar' },
-        seg(DATA.board_size, 'ranked', 'ranked'),
-        seg(DATA.set_aside_size, 'aside', 'set aside'),
-        seg(DATA.tokened_size, 'tokened', 'already tokened')),
+        seg(DATA.board_size, 'ranked', 'ranked pre-token'),
+        seg(DATA.set_aside_size, 'aside', 'set aside by rule'),
+        seg(DATA.tokened_size, 'tokened', 'already tokened, never ranked')),
       el('p', { class: 'covfoot', text: 'Set aside: ' + buckets + ' \u2014 infrastructure whose token, if any, is not farmed from the protocol itself. Implied value = launch value (power law on TVL, fitted to ' + DATA.comps + ' traded comparables) \u00D7 token odds (the peers\u2019 record). Select any row for its working and farm plan.' }));
   }
   // Coverage status: how much of the snapshot this board covers.
