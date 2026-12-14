@@ -84,7 +84,7 @@ box-shadow:inset 0 0 0 4px var(--ink),inset 0 0 0 6px rgba(195,155,255,0.45),0 0
 .accthead h2{ font-size:14px; }
 .accthead .sub{ color:var(--muted); font-size:12.5px; }
 .acctbar{ display:flex; margin-top:10px; border-radius:6px; overflow:hidden; border:1px solid var(--line); }
-.acctseg{ padding:8px 12px; display:flex; gap:8px; align-items:baseline; min-width:0; white-space:nowrap; overflow:hidden; }
+.acctseg{ padding:8px 12px; display:flex; gap:8px; align-items:baseline; min-width:0; flex-wrap:wrap; }
 .acctseg b{ font-size:17px; }
 .acctseg span{ font-size:11.5px; }
 .acctseg.ranked{ background:#1e40af; color:#fff; }
