@@ -244,7 +244,7 @@
         return el('button', { type: 'button', class: 'ffitem', onclick: function () { openDetail(r.slug); } },
           el('span', { class: 'mname' }, el('b', { text: r.name }), el('span', { class: 'sub', text: ' #' + r.rank })),
           el('span', { class: 'mvals' },
-            el('span', { class: 'num pos', text: fmtPct(r.change_7d) }),
+            el('span', { class: 'num ' + (r.change_7d >= 0 ? 'pos' : 'neg'), text: fmtPct(r.change_7d) }),
             el('span', { class: 'sub num', text: fmtUsd(r.implied_value_usd) }),
             el('span', { class: 'sub num', text: '$' + r.farm_per_hour.toFixed(2) + '/h net' })));
       })));
