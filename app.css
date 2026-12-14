@@ -103,7 +103,7 @@ tbody tr.wlrow{ box-shadow:inset 3px 0 0 var(--gold-dim); }
 .farmfirst{ margin-top:12px; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:12px 14px; }
 .farmfirst h3{ margin-bottom:6px; }
 .ffgrid{ display:grid; grid-template-columns:repeat(3,1fr); gap:2px 22px; }
-.ffitem{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:6px 2px; border:0; border-bottom:1px dashed var(--line); background:none; color:var(--text); cursor:pointer; font:inherit; text-align:left; }
+.ffitem{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; width:100%; min-width:0; padding:6px 2px; border:0; border-bottom:1px dashed var(--line); background:none; color:var(--text); cursor:pointer; font:inherit; text-align:left; }
 .ffitem:hover{ background:var(--hover); }
 .pt{ fill:var(--green); opacity:0.5; }
 .med{ stroke:var(--gold); stroke-width:1.5; stroke-dasharray:5 4; }
@@ -200,7 +200,7 @@ tbody tr[data-selected="true"]{ background:rgba(195,155,255,0.09); }
 
 .mname{ display:inline-flex; gap:6px; align-items:baseline; min-width:0; }
 .mname b{ font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.mvals{ display:inline-flex; gap:10px; align-items:baseline; font-family:var(--mono); font-size:12.5px; }
+.mvals{ display:inline-flex; gap:10px; align-items:baseline; font-family:var(--mono); font-size:12.5px; white-space:nowrap; flex:none; }
 
 .pager{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; padding:10px 2px 2px; }
 .pager select{ min-height:30px; padding:0 8px; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
