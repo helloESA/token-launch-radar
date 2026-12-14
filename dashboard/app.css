@@ -39,7 +39,7 @@
 
 *{ box-sizing:border-box; }
 html{ color-scheme:dark; }
-body{ margin:0; color:var(--text); font:400 14px/1.5 var(--font);
+body{ margin:0; overflow-x:hidden; color:var(--text); font:400 14px/1.5 var(--font);
 background:radial-gradient(1100px 480px at 72% -8%,#150d29 0%,var(--ink) 55%) fixed,var(--ink); }
 h1, h2, h3{ margin:0; letter-spacing:-0.01em; }
 h1{ font-size:24px; line-height:1.2; font-weight:650; }
@@ -49,7 +49,7 @@ p{ margin:0; }
 button, input, select{ font:inherit; color:inherit; }
 :focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
 
-.shell{ max-width:1560px; margin:0 auto; padding:20px 28px 40px; }
+.shell{ width:100%; max-width:1560px; margin:0 auto; padding:20px 28px 40px; }
 .top{ display:flex; align-items:center; justify-content:space-between; gap:16px; padding-bottom:14px; border-bottom:1px solid var(--line); }
 .brand{ display:flex; align-items:center; gap:11px; font-family:"Debut Wordmark", var(--font); font-size:16.5px; font-weight:600; letter-spacing:0.05em;
 background:linear-gradient(92deg,#e9dcff 10%,var(--gold) 55%,#7a53c4 95%); -webkit-background-clip:text; background-clip:text; color:transparent; }
@@ -72,7 +72,7 @@ box-shadow:inset 0 0 0 4px var(--ink),inset 0 0 0 6px rgba(195,155,255,0.45),0 0
 .strip-item{ display:inline-flex; gap:6px; align-items:baseline; }
 .strip-lab{ color:var(--muted); }
 .strip b{ color:var(--gold); font-weight:600; }
-.integrity{ padding:7px 0 9px; border-bottom:1px solid var(--line); font-family:ui-monospace,Menlo,monospace; font-size:11.5px; color:var(--muted); }
+.integrity{ overflow-wrap:anywhere; padding:7px 0 9px; border-bottom:1px solid var(--line); font-family:ui-monospace,Menlo,monospace; font-size:11.5px; color:var(--muted); }
 
 .evgrid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:10px; padding-top:14px; }
 .evtile{ background:var(--panel); border:1px solid var(--line); border-top:3px solid var(--gold); border-radius:8px; padding:10px 12px; display:grid; gap:2px; align-content:start; }
@@ -141,7 +141,7 @@ tbody tr.wlrow{ box-shadow:inset 3px 0 0 var(--gold-dim); }
 .count{ margin-left:auto; color:var(--muted); font-size:12.5px; font-family:var(--mono); align-self:center; }
 
 .panel{ background:var(--panel-2); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
-.table-wrap{ overflow-x:auto; }
+.table-wrap{ overflow-x:auto; max-width:100%; }
 table{ width:100%; border-collapse:collapse; font-size:13.5px; }
 caption{ text-align:left; color:var(--muted); font-size:12px; padding:10px 12px 2px; }
 th, td{ padding:8px 12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; white-space:nowrap; }
