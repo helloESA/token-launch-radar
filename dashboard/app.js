@@ -4,7 +4,7 @@
   var DATA = window.RADAR;
   if (!DATA) return;
   var app = document.getElementById('board');
-  var state = { q: '', chain: 'all', category: 'all', wl: false, sort: 'value', selected: null, page: 1, pageSize: 100, view: 'board', peer: null, theme: 'dark' };
+  var state = { q: '', chain: 'all', category: 'all', wl: false, sort: 'value', selected: null, page: 1, pageSize: 100, view: 'board', peer: null, theme: 'light' };
 
   function fmtUsd(n) {
     if (n === null || n === undefined || !isFinite(n)) return 'n/a';
@@ -142,14 +142,6 @@
           state.theme === 'light' ? '\u263E Dark mode' : '\u2600 Light mode')));
   }
   // The running headline.
-  function ticker() {
-    var v = DATA.validation;
-    var farms = DATA.rows.filter(function (r) { return r.verdict === 'FARM'; }).length;
-    var top = DATA.rows.slice(0, 5).map(function (r) { return r.name + ' ' + fmtUsd(r.implied_value_usd) + ' \u00B7 odds ' + Math.round(r.odds * 100) + '%'; }).join('  \u00B7  ');
-    var txt = 'SNAPSHOT ' + DATA.as_of + '  \u00B7  ' + DATA.board_size + ' PROTOCOLS RANKED  \u00B7  TOTAL IMPLIED ' + fmtUsd(DATA.integrity.total_implied_usd) + '  \u00B7  ' + farms + ' FARM VERDICTS  \u00B7  TOP: ' + top + '  \u00B7  CURVE WALK-FORWARD \u00D7' + v.wf_miss + '  \u00B7  ODDS BRIER ' + v.odds_brier + '  \u00B7  WATCHLIST ' + DATA.watchlist_size + '/' + DATA.watchlist_size + '  \u00B7  ';
-    return el('div', { class: 'ticker', 'aria-hidden': 'true' },
-      el('div', { class: 'ticktrack' }, el('span', { text: txt }), el('span', { text: txt })));
-  }
   // The metrics strip.
   function strip() {
     function item(label, value) {
@@ -163,21 +155,43 @@
         item('Watchlist', DATA.watchlist_size + ' / ' + DATA.watchlist_size)),
       el('div', { class: 'integrity', text: DATA.integrity.rows + ' of ' + DATA.integrity.rows + ' rows on this page = board.json \u00B7 ranks 1\u2013' + DATA.integrity.rows + ' in order, values never rise \u00B7 total implied ' + fmtUsd(DATA.integrity.total_implied_usd) + ' \u00B7 ledger ' + DATA.integrity.ledger + ' of ' + DATA.integrity.ledger + ' protocols accounted' }));
   }
-  function hero() {
-    var cats = {}, chains = {};
-    DATA.rows.forEach(function (r) {
-      cats[r.category] = 1;
-      (r.chains || []).forEach(function (c) { chains[c] = 1; });
-    });
-    return el('section', { class: 'hero' },
-      el('div', null,
-        el('h1', null, 'Tomorrow\u2019s tokens, ', el('span', { class: 'accent', text: 'priced today.' })),
-        el('p', { class: 'sub', text: 'Debut Radar prices the launches that have not happened yet. Every pre-token protocol a farmer could actually work is priced two ways from the snapshot\u2019s own record \u2014 what its token would be worth if it launched, from a curve fitted to the tokens that already trade, times the odds its kind records a token at all \u2014 then each row gets a farm plan and a verdict under one printed scenario. Select any row for the model\u2019s working in a side panel.' }),
-        el('p', { class: 'boardfacts' },
-          el('b', { text: String(DATA.rows.length) }), ' protocols \u00B7 ',
-          el('b', { text: String(Object.keys(cats).length) }), ' categories \u00B7 ',
-          el('b', { text: String(Object.keys(chains).length) }), ' chains \u00B7 board rule: no token recorded; infrastructure set aside by category')),
-      coverageCard());
+  // Evidence first: the validation record, before any claim.
+  function evidenceTiles() {
+    var v = DATA.validation, s = DATA.scenario;
+    var farms = DATA.rows.filter(function (r) { return r.verdict === 'FARM'; }).length;
+    var thin = DATA.rows.filter(function (r) { return r.verdict === 'THIN'; }).length;
+    var skip = DATA.rows.length - farms - thin;
+    function tile(label, big, small) {
+      return el('div', { class: 'evtile' },
+        el('span', { class: 'evlab', text: label }),
+        el('b', { class: 'num', text: big }),
+        el('span', { class: 'evsmall', text: small }));
+    }
+    return el('section', { class: 'evgrid', 'aria-label': 'Validation record' },
+      tile('Walk-forward miss', '\u00D7' + v.wf_miss, 'median, older half priced newer; flat multiple \u00D7' + v.wf_flat_miss + '; leave-one-out \u00D7' + v.loo_miss),
+      tile('Token odds \u00B7 Brier', String(v.odds_brier), '10-fold on ' + v.odds_peers + ' dated peers; base rate ' + v.odds_base_brier + '; walk-forward ' + v.odds_brier_wf),
+      tile('Range honesty', v.range80_pct + '% / ' + v.range50_pct + '%', 'of real caps inside the printed 80% / 50% bands (stated 80 / 50)'),
+      tile('Ledger', DATA.integrity.ledger + ' / ' + DATA.integrity.ledger, DATA.board_size + ' ranked + ' + DATA.set_aside_size + ' set aside + ' + DATA.tokened_size + ' already tokened'),
+      tile('Watchlist', DATA.watchlist_size + ' / ' + DATA.watchlist_size, 'every watchlist protocol ranked, exceptions included'),
+      tile('Farm verdicts', farms + ' of ' + DATA.board_size, 'FARM \u2265 ' + fmtUsd(s.farm_per_hour_usd) + '/h net; ' + thin + ' THIN, ' + skip + ' SKIP \u2014 one printed scenario'));
+  }
+  // Every protocol accounted for, as one proportional bar.
+  function accountingBar() {
+    var total = DATA.snapshot_size;
+    function seg(n, cls, label) {
+      return el('div', { class: 'acctseg ' + cls, style: 'width:' + (n / total * 100).toFixed(1) + '%' },
+        el('b', { class: 'num', text: String(n) }), el('span', { text: label }));
+    }
+    var buckets = DATA.set_aside_buckets.map(function (b) { return b.label + ' ' + b.count; }).join(' \u00B7 ');
+    return el('section', { class: 'acct' },
+      el('div', { class: 'accthead' },
+        el('h2', { text: 'Protocol accounting \u2014 every protocol accounted for' }),
+        el('span', { class: 'sub', text: DATA.snapshot_size + ' protocols = ' + DATA.board_size + ' ranked + ' + DATA.set_aside_size + ' set aside + ' + DATA.tokened_size + ' already tokened' })),
+      el('div', { class: 'acctbar' },
+        seg(DATA.board_size, 'ranked', 'ranked pre-token'),
+        seg(DATA.set_aside_size, 'aside', 'set aside by rule'),
+        seg(DATA.tokened_size, 'tokened', 'already tokened, never ranked')),
+      el('p', { class: 'covfoot', text: 'Set aside: ' + buckets + ' \u2014 infrastructure whose token, if any, is not farmed from the protocol itself. Implied value = launch value (power law on TVL, fitted to ' + DATA.comps + ' traded comparables) \u00D7 token odds (the peers\u2019 record). Select any row for its working and farm plan.' }));
   }
   // Coverage status: how much of the snapshot this board covers.
   function coverageCard() {
@@ -209,8 +223,8 @@
     return el('section', { class: 'model' },
       el('h2', { text: 'How this radar values a launch' }),
       el('div', { class: 'formula', text: 'implied value = launch value (a power law on TVL) x token odds (the peers\u2019 record)' }),
-      el('details', { class: 'modelmore' },
-        el('summary', null, el('span', { class: 'hint', text: 'the method, in six lines \u25BE' })),
+      el('details', { class: 'modelmore', open: 'open' },
+        el('summary', null, el('span', { class: 'hint', text: 'the method, in six lines \u2014 every term tested held-out, kept only if it helps both tests' })),
         el('ul', null,
         el('li', null, el('b', { text: 'Launch value — ' }), 'a power law fitted by least squares to the ' + DATA.comps + ' traded comparables: market cap = e^' + DATA.fit.intercept.toFixed(2) + ' x TVL^' + DATA.fit.slope.toFixed(2) + '. At $100M of TVL the curve reads ' + fmtUsd(DATA.fit.at_100m_usd) + '. One curve prices every row.'),
         el('li', null, el('b', { text: 'Token odds — ' }), 'a logistic fit on ' + DATA.odds_peers + ' dated protocols over three terms: years on record, the category\u2019s own token rate, and size. Out of sample it scores Brier ' + v.odds_brier + ' (10-fold) and ' + v.odds_brier_wf + ' (older fitted, newer scored) against base rates of ' + v.odds_base_brier + ' and ' + v.odds_base_brier_wf + '. The record behind it, by age: ' + bands + ' of dated peers record a token.'),
@@ -220,33 +234,12 @@
         el('li', null, el('b', { text: 'Farm scenario — ' }), 'one printed assumption for every row: a launch drops ' + s.drop_share_pct + '% of implied value to users, and a plan stakes ' + s.plan_share_pct + '% of the protocol\u2019s TVL (' + fmtUsd(s.plan_min_usd) + '\u2013' + fmtUsd(s.plan_max_usd) + '). The verdict nets the plan\u2019s expected share of the drop against its own gas and budget: FARM pays at least ' + fmtUsd(s.farm_per_hour_usd) + ' an hour of work, THIN pays less, SKIP loses money. An assumption, labelled \u2014 not a forecast.'))));
   }
   // Top 7-day gainers and losers.
-  function moversPanel() {
-    function moverList(title, cls, list) {
-      return el('div', { class: 'mover' },
-        el('h3', { class: cls === 'pos' ? 'up' : 'down', text: title }),
-        el('ol', null, list.map(function (r) {
-          return el('li', { tabindex: '0',
-            onclick: function () { openDetail(r.slug); },
-            onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(r.slug); } } },
-            el('span', { class: 'mname' }, el('b', { text: r.name }), el('span', { class: 'sub', text: ' #' + r.rank })),
-            el('span', { class: 'mvals' },
-              el('span', { class: 'num ' + cls, text: fmtPct(r.change_7d) }),
-              el('span', { class: 'sub num', text: fmtUsd(r.implied_value_usd) })));
-        })));
-    }
-    var withChange = DATA.rows.filter(function (r) { return r.change_7d !== null && r.change_7d !== undefined; });
-    var gainers = withChange.slice().sort(function (a, b) { return b.change_7d - a.change_7d; }).slice(0, 5);
-    var losers = withChange.slice().sort(function (a, b) { return a.change_7d - b.change_7d; }).slice(0, 5);
-    return el('section', { class: 'movers' },
-      moverList('\u25B2 Top gainers \u00B7 7d TVL', 'pos', gainers),
-      moverList('\u25BC Top losers \u00B7 7d TVL', 'neg', losers));
-  }
   // The scenario's FARM verdicts by net $/hour; selecting one opens its plan.
   function farmFirstPanel() {
     var list = DATA.rows.filter(function (r) { return r.verdict === 'FARM'; })
       .slice().sort(function (a, b) { return b.farm_per_hour - a.farm_per_hour; }).slice(0, 12);
     return el('section', { class: 'farmfirst' },
-      el('h3', { text: 'Worth farming \u2014 the scenario\u2019s FARM verdicts' }),
+      el('h3', { text: 'Farm verdicts \u2014 scenario: 7% of implied value drops to users, plan stakes 0.02% of TVL ($1K\u2013$20K), FARM pays \u2265$25/h net of gas and budget; an assumption, not a forecast' }),
       el('div', { class: 'ffgrid' }, list.map(function (r) {
         return el('button', { type: 'button', class: 'ffitem', onclick: function () { openDetail(r.slug); } },
           el('span', { class: 'mname' }, el('b', { text: r.name }), el('span', { class: 'sub', text: ' #' + r.rank })),
@@ -646,7 +639,6 @@
     var shell = el('div', { class: 'shell' });
     shell.appendChild(header());
     shell.appendChild(strip());
-    shell.appendChild(ticker());
     var selectedRow = null;
     if (state.selected) DATA.rows.forEach(function (r) { if (r.slug === state.selected) selectedRow = r; });
     var peerRow = null;
@@ -658,12 +650,13 @@
       shell.appendChild(peersView());
     } else {
       shell.appendChild(tabs());
-      shell.appendChild(hero());
-      shell.appendChild(modelPanel());
-      shell.appendChild(moversPanel());
-      shell.appendChild(farmFirstPanel());
+      shell.appendChild(evidenceTiles());
+      shell.appendChild(accountingBar());
       shell.appendChild(controls());
       shell.appendChild(boardTable());
+      shell.appendChild(modelPanel());
+      shell.appendChild(farmFirstPanel());
+      shell.appendChild(coverageCard());
     }
     if (selectedRow) {
       shell.appendChild(el('div', { class: 'backdrop', onclick: closeDetail }));
